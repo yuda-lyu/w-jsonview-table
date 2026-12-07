@@ -1,10 +1,11 @@
 {
   "name": "w-jsonview-table",
-  "version": "1.0.46",
+  "version": "1.0.47",
+  "description": "於網頁元素內以巢狀表格展示JSON資料之工具",
   "main": "dist/w-jsonview-table.umd.js",
   "dependencies": {},
   "devDependencies": {
-    "w-package-tools": "^1.1.36"
+    "w-package-tools": "^1.1.37"
   },
   "scripts": {
     "test": "mocha --parallel \"test/*.test.mjs\" --timeout 180000",
@@ -20,7 +21,11 @@
     "json",
     "view",
     "tree",
-    "wrapper"
+    "wrapper",
+    "table",
+    "viewer",
+    "JSON檢視",
+    "表格"
   ],
   "author": "yuda-lyu(semisphere)",
   "license": "MIT"
