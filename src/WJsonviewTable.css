@@ -1,10 +1,10 @@
-.CompCssDJsonViewTable .jh-root, .jh-type-object, .jh-type-array, .jh-key, .jh-value, .jh-root tr{
+.CompCssDJsonViewTable .jh-root, .CompCssDJsonViewTable .jh-type-object, .CompCssDJsonViewTable .jh-type-array, .CompCssDJsonViewTable .jh-key, .CompCssDJsonViewTable .jh-value, .CompCssDJsonViewTable .jh-root tr{
     -webkit-box-sizing: border-box; /* Safari/Chrome, other WebKit */
     -moz-box-sizing: border-box;    /* Firefox, other Gecko */
     box-sizing: border-box;         /* Opera/IE 8+ */
 }
 
-.CompCssDJsonViewTable .jh-key, .jh-value{
+.CompCssDJsonViewTable .jh-key, .CompCssDJsonViewTable .jh-value{
     margin: 0;
     padding: 0.2em;
 }
@@ -44,20 +44,12 @@
     text-align: center;
 }
 
-.CompCssDJsonViewTable .jh-object-key, .jh-array-key{
+.CompCssDJsonViewTable .jh-object-key, .CompCssDJsonViewTable .jh-array-key{
     color: #616161;
     vertical-align: top;
 }
 
-.CompCssDJsonViewTable .jh-type-object > tr:nth-child(odd), .jh-type-array > tr:nth-child(odd){
-    background-color: #f5f5f5;
-}
-
-.CompCssDJsonViewTable .jh-type-object > tr:nth-child(even), .jh-type-array > tr:nth-child(even){
-    background-color: #fff;
-}
-
-.CompCssDJsonViewTable .jh-type-object, .jh-type-array{
+.CompCssDJsonViewTable .jh-type-object, .CompCssDJsonViewTable .jh-type-array{
     width: 100%;
     border-collapse: collapse;
 }
@@ -69,19 +61,6 @@
 
 .CompCssDJsonViewTable .jh-key{
     text-align: left;
-}
-
-.CompCssDJsonViewTable .jh-type-object > tr, .jh-type-array > tr{
-    border: 1px solid #ddd;
-    border-bottom: none;
-}
-
-.CompCssDJsonViewTable .jh-type-object > tr:last-child, .jh-type-array > tr:last-child{
-    border-bottom: 1px solid #ddd;
-}
-
-.CompCssDJsonViewTable .jh-type-object > tr:hover, .jh-type-array > tr:hover{
-    border: 1px solid #F99927;
 }
 
 .CompCssDJsonViewTable .jh-empty{

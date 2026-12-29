@@ -4,16 +4,21 @@ import './WJsonviewTable.css'
 /**
  * 前端通過元素展示Json資料為表格，因 [Fork: {@link https://github.com/marianoguerra/json.human.js json.human.js}] 的js與css設定無法進行模組化，自己下載來修改
  *
+ * 物件與陣列顯示為表格，物件只列出自身之可列舉欄位，其餘之值顯示為文字。Date顯示ISO時間(不合法者為Invalid Date)，RegExp與Error顯示其文字，Map與Set顯示型別名與個數
+ *
  * @export
- * @param {Object} jsonObj 輸入Json物件
- * @param {Element} rootElem 輸入初始化元素
- * @param {Object} [option={}] 輸入設定物件，預設為空物件
+ * @param {Object} jsonObj 輸入Json物件，亦可為陣列或單一值，不可含循環參照，物件與陣列巢狀超過50層者，其內容以'(Too Deep)'代替
+ * @param {Element} rootElem 輸入初始化元素，成功時取代其原有內容
+ * @param {Object} [option={}] 輸入設定物件，預設為空物件，不會被改寫，各設定之值型別不符者視為未給
  * @param {Boolean} [option.showArrayIndex=true] 輸入是否顯示陣列指標，預設為true
- * @param {Boolean} [option.hyperlinks.enable=false] 輸入是否產生超連結，預設為false
- * @param {Array} [option.hyperlinks.keys=['url']] 輸入產生超連結之key名稱，可輸入多種key，為陣列，預設key為['url']
- * @param {String} [option.hyperlinks.target='_blank'] 輸入產生超連結之開啟方式，預設key為'_blank'
- * @param {Boolean} [option.bool.showText=false] 輸入是否將boolean顯示為文字，預設為false
- * @param {Object} [option.bool.text={true:'Yes',false:'No'}] 輸入將boolean顯示為文字之對應名稱，預設為{true:'Yes',false:'No'}
+ * @param {Boolean} [option.hyperlinks.enable=false] 輸入是否產生超連結，預設為false，只有http、https、mailto、tel之網址與不含協定之相對位址會產生超連結，其餘之值顯示為文字
+ * @param {Array} [option.hyperlinks.keys=['url']] 輸入產生超連結之key名稱，可輸入多種key，為陣列，數字視同其文字，預設key為['url']
+ * @param {String} [option.hyperlinks.target='_blank'] 輸入產生超連結之開啟方式，預設為'_blank'
+ * @param {Boolean} [option.bool.showText=true] 輸入是否將boolean顯示為文字，預設為true，但以圖片顯示時預設為false，沒有可用之圖片時一律顯示文字
+ * @param {Object} [option.bool.text={true:'true',false:'false'}] 輸入將boolean顯示為文字之對應名稱，預設為{true:'true',false:'false'}
+ * @param {Boolean} [option.bool.showImage=false] 輸入是否將boolean顯示為圖片，預設為false，須於option.bool.img給予兩張圖片才有作用
+ * @param {Object} [option.bool.img={true:'',false:''}] 輸入將boolean顯示為圖片之對應圖片網址，缺任一張者改以文字顯示，預設為{true:'',false:''}
+ * @throws {Error} rootElem非元素拋出Error('invalid rootElem: must be an element')，jsonObj含循環參照拋出Error('invalid jsonObj: must not contain circular references')，拋錯時皆不更動rootElem
  */
 function WJsonviewTable(jsonObj, rootElem, option) {
     let prefixer = makePrefixer('jh')
@@ -52,12 +57,11 @@ function WJsonviewTable(jsonObj, rootElem, option) {
 
     let UNKNOWN_CLASS_NAME = p('type-unk')
 
+    //巢狀表格過深時瀏覽器之分頁會當掉(約90層, 位於多層容器內時更少), 故限制層數
+    let MAX_DEPTH = 50
 
-    let indexOf = [].indexOf || function(item) {
-        for (let i = 0, l = this.length; i < l; i++) {
-            if (i in this && this[i] === item) return i
-        } return -1
-    }
+    //可產生超連結之協定
+    let LINK_PROTOCOLS = ['http:', 'https:', 'mailto:', 'tel:']
 
 
     //Init
@@ -67,16 +71,23 @@ function WJsonviewTable(jsonObj, rootElem, option) {
     /**
      * Initialize
      */
-    function Init(jsonObj, rootElem, option = {}) {
+    function Init(jsonObj, rootElem, option) {
 
-        //clear
-        rootElem.innerHTML = ''
+        //check
+        if (!rootElem || rootElem.nodeType !== 1) {
+            throw new Error('invalid rootElem: must be an element')
+        }
+
+        //render, 先產生全部內容才更動rootElem, 使拋錯時保留原有內容
+        let node = format(jsonObj, getOptions(option))
+
+        //clear, 不用innerHTML: 啟用Trusted Types之頁面不接受以字串指派
+        rootElem.textContent = ''
 
         //add class
         rootElem.classList.add('CompCssDJsonViewTable')
 
-        //render
-        let node = format(jsonObj, option)
+        //append
         rootElem.appendChild(node)
 
     }
@@ -94,11 +105,22 @@ function WJsonviewTable(jsonObj, rootElem, option) {
     }
 
 
+    //轉為顯示文字, 任何值皆不拋錯(Symbol不可用字串相加轉換, 函數之toString可能被改寫而拋錯)
+    function toText(data) {
+        try {
+            return String(data)
+        }
+        catch (err) {
+            return '(Unreadable)'
+        }
+    }
+
+
     function sn(tagName, className, data) {
         let result = document.createElement(tagName)
 
         result.className = className
-        result.appendChild(document.createTextNode('' + data))
+        result.appendChild(document.createTextNode(toText(data)))
 
         return result
     }
@@ -128,7 +150,30 @@ function WJsonviewTable(jsonObj, rootElem, option) {
         let a = scn('a', HYPERLINK_CLASS_NAME, child)
         a.setAttribute('href', href)
         a.setAttribute('target', target)
+        if (target.toLowerCase() === '_blank') {
+            a.setAttribute('rel', 'noopener noreferrer')
+        }
         return a
+    }
+
+
+    //是否為可產生超連結之位址, 以URL解析所得之協定判定, 與瀏覽器開啟連結時之解讀一致; 不含協定之相對位址得基底之協定
+    function isLinkAddress(text) {
+        if (text.trim() === '') {
+            return false
+        }
+        try {
+            return LINK_PROTOCOLS.indexOf(new URL(text, 'https://localhost/').protocol) >= 0
+        }
+        catch (err) {
+            return false
+        }
+    }
+
+
+    //該key之值是否要產生超連結, 物件之欄位與陣列(以其上層之key)共用, 最上層沒有key
+    function isLinkKey(options, key) {
+        return options.hyperlinks.enable && key !== undefined && options.hyperlinks.keys.indexOf(String(key)) >= 0
     }
 
 
@@ -158,22 +203,60 @@ function WJsonviewTable(jsonObj, rootElem, option) {
     }
 
 
-    function _format(data, options, parentKey) {
+    //內容不在自身欄位內之內建物件, 取其顯示文字, 其餘物件回傳null
+    function getBuiltinText(data) {
+        try {
+            switch (Object.prototype.toString.call(data)) {
+            case '[object Date]':
+                return isNaN(data.getTime()) ? 'Invalid Date' : data.toISOString()
+            case '[object RegExp]':
+            case '[object Error]':
+            case '[object DOMException]':
+                return String(data)
+            case '[object Map]':
+                return 'Map(' + data.size + ')'
+            case '[object Set]':
+                return 'Set(' + data.size + ')'
+            default:
+                return null
+            }
+        }
+        catch (err) {
+            return null
+        }
+    }
+
+
+    //產生巢狀之一層, ancestors為包含data之各層物件與陣列
+    function nest(data, className, ancestors, create) {
+        if (ancestors.has(data)) {
+            throw new Error('invalid jsonObj: must not contain circular references')
+        }
+        if (ancestors.size >= MAX_DEPTH) {
+            return sn('span', className, '(Too Deep)')
+        }
+        ancestors.add(data)
+        let result = create()
+        ancestors.delete(data)
+        return result
+    }
+
+
+    //產生值之儲存格, key為該值之key, linkable為該值是否要產生超連結
+    function cell(className, value, options, key, linkable, ancestors) {
+        let node = _format(value, options, key, ancestors)
+        if (linkable && typeof (value) === 'string' && isLinkAddress(value)) {
+            node = linkNode(node, value, options.hyperlinks.target)
+        }
+        return scn('td', className, node)
+    }
+
+
+    function _format(data, options, parentKey, ancestors) {
 
         let result
         let container
-        let key
-        let keyNode
-        let valNode
-        let len
-        let childs
-        let tr
-        let value
-        let isEmpty = true
         let type = getType(data)
-
-        // Initialized & used only in case of objects & arrays
-        let hyperlinksEnabled, aTarget, hyperlinkKeys
 
         switch (type) {
 
@@ -184,9 +267,7 @@ function WJsonviewTable(jsonObj, rootElem, option) {
             if (boolOpt.showImage) {
                 let img = document.createElement('img')
                 img.setAttribute('class', BOOL_IMAGE)
-
-                img.setAttribute('src',
-                    '' + (data ? boolOpt.img.true : boolOpt.img.false))
+                img.setAttribute('src', data ? boolOpt.img.true : boolOpt.img.false)
 
                 container.appendChild(img)
             }
@@ -223,47 +304,28 @@ function WJsonviewTable(jsonObj, rootElem, option) {
         }
 
         case OBJECT: {
-            childs = []
+            let text = getBuiltinText(data)
+            let keys = Object.keys(data)
 
-            aTarget = options.hyperlinks.target
-            hyperlinkKeys = options.hyperlinks.keys
-
-            // Is Hyperlink Key
-            hyperlinksEnabled =
-                            options.hyperlinks.enable &&
-                            hyperlinkKeys &&
-                            hyperlinkKeys.length > 0
-
-            for (key in data) {
-                isEmpty = false
-
-                value = data[key]
-
-                valNode = _format(value, options, key)
-                keyNode = sn('th', OBJ_KEY_CLASS_NAME, key)
-
-                if (hyperlinksEnabled &&
-                                typeof (value) === 'string' &&
-                                indexOf.call(hyperlinkKeys, key) >= 0) {
-
-                    valNode = scn('td', OBJ_VAL_CLASS_NAME, linkNode(valNode, value, aTarget))
+            if (keys.length > 0) {
+                result = nest(data, OBJ_EMPTY_CLASS_NAME, ancestors, () => {
+                    let childs = keys.map((key) => {
+                        let tr = document.createElement('tr')
+                        tr.appendChild(sn('th', OBJ_KEY_CLASS_NAME, key))
+                        tr.appendChild(cell(OBJ_VAL_CLASS_NAME, data[key], options, key, isLinkKey(options, key), ancestors))
+                        return tr
+                    })
+                    return scn('table', OBJECT_CLASS_NAME, scn('tbody', '', childs))
+                })
+                if (text !== null) {
+                    result = scn('div', '', [sn('span', UNKNOWN_CLASS_NAME, text), result])
                 }
-                else {
-                    valNode = scn('td', OBJ_VAL_CLASS_NAME, valNode)
-                }
-
-                tr = document.createElement('tr')
-                tr.appendChild(keyNode)
-                tr.appendChild(valNode)
-
-                childs.push(tr)
             }
-
-            if (isEmpty) {
-                result = sn('span', OBJ_EMPTY_CLASS_NAME, '(Empty Object)')
+            else if (text !== null) {
+                result = sn('span', UNKNOWN_CLASS_NAME, text)
             }
             else {
-                result = scn('table', OBJECT_CLASS_NAME, scn('tbody', '', childs))
+                result = sn('span', OBJ_EMPTY_CLASS_NAME, '(Empty Object)')
             }
             break
         }
@@ -275,42 +337,23 @@ function WJsonviewTable(jsonObj, rootElem, option) {
 
         case ARRAY: {
             if (data.length > 0) {
-                childs = []
-                let showArrayIndices = options.showArrayIndex
+                result = nest(data, ARRAY_EMPTY_CLASS_NAME, ancestors, () => {
+                    let childs = []
+                    let linkable = isLinkKey(options, parentKey)
 
-                aTarget = options.hyperlinks.target
-                hyperlinkKeys = options.hyperlinks.keys
+                    for (let key = 0, len = data.length; key < len; key += 1) {
+                        let tr = document.createElement('tr')
 
-                // Hyperlink of arrays?
-                hyperlinksEnabled = parentKey && options.hyperlinks.enable &&
-                                hyperlinkKeys &&
-                                hyperlinkKeys.length > 0 &&
-                                indexOf.call(hyperlinkKeys, parentKey) >= 0
+                        if (options.showArrayIndex) {
+                            tr.appendChild(sn('th', ARRAY_KEY_CLASS_NAME, key))
+                        }
+                        tr.appendChild(cell(ARRAY_VAL_CLASS_NAME, data[key], options, key, linkable, ancestors))
 
-                for (key = 0, len = data.length; key < len; key += 1) {
-
-                    keyNode = sn('th', ARRAY_KEY_CLASS_NAME, key)
-                    value = data[key]
-
-                    if (hyperlinksEnabled && typeof (value) === 'string') {
-                        valNode = _format(value, options, key)
-                        valNode = scn('td', ARRAY_VAL_CLASS_NAME, linkNode(valNode, value, aTarget))
-                    }
-                    else {
-                        valNode = scn('td', ARRAY_VAL_CLASS_NAME, _format(value, options, key))
+                        childs.push(tr)
                     }
 
-                    tr = document.createElement('tr')
-
-                    if (showArrayIndices) {
-                        tr.appendChild(keyNode)
-                    }
-                    tr.appendChild(valNode)
-
-                    childs.push(tr)
-                }
-
-                result = scn('table', ARRAY_CLASS_NAME, scn('tbody', '', childs))
+                    return scn('table', ARRAY_CLASS_NAME, scn('tbody', '', childs))
+                })
             }
             else {
                 result = sn('span', ARRAY_EMPTY_CLASS_NAME, '(Empty List)')
@@ -329,115 +372,74 @@ function WJsonviewTable(jsonObj, rootElem, option) {
     }
 
 
-    function validateOptions(options) {
-        options = validateArrayIndexOption(options)
-        options = validateHyperlinkOptions(options)
-        options = validateBoolOptions(options)
-        // Add any more option validators here
-        return options
+    //讀取設定物件之自有欄位, 非一般物件(原型為Object.prototype或null)或讀取時拋錯者視為未給
+    function getOwn(obj, key) {
+        try {
+            let proto = Object.getPrototypeOf(obj)
+            let isPlain = typeof obj === 'object' && (proto === null || Object.getPrototypeOf(proto) === null)
+            return isPlain && Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined
+        }
+        catch (err) {
+            return undefined
+        }
     }
 
 
-    function validateArrayIndexOption(options) {
-        if (options.showArrayIndex === undefined) {
-            options.showArrayIndex = true
-        }
-        else {
-            // Force to boolean just in case
-            options.showArrayIndex = !!options.showArrayIndex
-        }
-
-        return options
+    function getStr(obj, key, def) {
+        let v = getOwn(obj, key)
+        return typeof v === 'string' && v !== '' ? v : def
     }
 
 
-    function validateHyperlinkOptions(options) {
-        let hyperlinks = {
-            enable: false,
-            keys: null,
-            target: ''
+    //由傳入之設定產生各鍵皆有值之新物件, 不改寫傳入者
+    function getOptions(option) {
+        return {
+            showArrayIndex: getOwn(option, 'showArrayIndex') !== false,
+            hyperlinks: getHyperlinkOptions(getOwn(option, 'hyperlinks')),
+            bool: getBoolOptions(getOwn(option, 'bool')),
         }
-
-        if (options.hyperlinks && options.hyperlinks.enable) {
-            hyperlinks.enable = true
-
-            hyperlinks.keys = isArray(options.hyperlinks.keys) ? options.hyperlinks.keys : []
-
-            if (options.hyperlinks.target) {
-                hyperlinks.target = '' + options.hyperlinks.target
-            }
-            else {
-                hyperlinks.target = '_blank'
-            }
-        }
-
-        options.hyperlinks = hyperlinks
-
-        return options
     }
 
 
-    function validateBoolOptions(options) {
-        if (!options.bool) {
-            options.bool = {
-                text: {
-                    true: 'true',
-                    false: 'false'
-                },
-                img: {
-                    true: '',
-                    false: ''
-                },
-                showImage: false,
-                showText: true
-            }
+    function getHyperlinkOptions(hyperlinks) {
+        let keys = getOwn(hyperlinks, 'keys')
+        return {
+            enable: getOwn(hyperlinks, 'enable') === true,
+            keys: (isArray(keys) ? keys : ['url']).filter((v) => typeof v === 'string' || typeof v === 'number').map(String),
+            target: getStr(hyperlinks, 'target', '_blank'),
         }
-        else {
-            let boolOptions = options.bool
+    }
 
-            // Show text if no option
-            if (!boolOptions.showText && !boolOptions.showImage) {
-                boolOptions.showImage = false
-                boolOptions.showText = true
-            }
 
-            if (boolOptions.showText) {
-                if (!boolOptions.text) {
-                    boolOptions.text = {
-                        true: 'true',
-                        false: 'false'
-                    }
-                }
-                else {
-                    let t = boolOptions.text.true
-                    let f = boolOptions.text.false
+    function getBoolOptions(bool) {
+        let text = getOwn(bool, 'text')
+        let img = getOwn(bool, 'img')
+        let imgTrue = getStr(img, 'true', '')
+        let imgFalse = getStr(img, 'false', '')
 
-                    if (getType(t) !== STRING || t === '') {
-                        boolOptions.text.true = 'true'
-                    }
+        //兩張圖皆有才以圖片顯示, 沒有圖片時一律顯示文字, 否則看不到值
+        let showImage = getOwn(bool, 'showImage') === true && imgTrue.trim() !== '' && imgFalse.trim() !== ''
+        let showText = getOwn(bool, 'showText') === true || !showImage
 
-                    if (getType(f) !== STRING || f === '') {
-                        boolOptions.text.false = 'false'
-                    }
-                }
-            }
-
-            if (boolOptions.showImage) {
-                if (!boolOptions.img.true && !boolOptions.img.false) {
-                    boolOptions.showImage = false
-                }
-            }
+        return {
+            text: {
+                true: getStr(text, 'true', 'true'),
+                false: getStr(text, 'false', 'false')
+            },
+            img: {
+                true: imgTrue,
+                false: imgFalse
+            },
+            showImage,
+            showText
         }
-
-        return options
     }
 
 
     function format(data, options) {
-        options = validateOptions(options || {})
         let result
 
-        result = _format(data, options)
+        result = _format(data, options, undefined, new Set())
         result.className = result.className + ' ' + prefixer('root')
 
         return result
