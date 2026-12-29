@@ -140,13 +140,14 @@
 <dl class="details">
     
     <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>前端通過元素展示Json資料為表格，因 [Fork: <a href="https://github.com/marianoguerra/json.human.js">json.human.js</a>] 的js與css設定無法進行模組化，自己下載來修改</p></li></ul></dd>
+    <dd class="tag-description"><ul class="dummy"><li><p>前端通過元素展示Json資料為表格，因 [Fork: <a href="https://github.com/marianoguerra/json.human.js">json.human.js</a>] 的js與css設定無法進行模組化，自己下載來修改</p>
+<p>物件與陣列顯示為表格，物件只列出自身之可列舉欄位，其餘之值顯示為文字。Date顯示ISO時間(不合法者為Invalid Date)，RegExp與Error顯示其文字，Map與Set顯示型別名與個數</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="WJsonviewTable.mjs.html">WJsonviewTable.mjs</a>, <a href="WJsonviewTable.mjs.html#line18">line 18</a>
+        <a href="WJsonviewTable.mjs.html">WJsonviewTable.mjs</a>, <a href="WJsonviewTable.mjs.html#line23">line 23</a>
     </li></ul></dd>
     
 
@@ -251,7 +252,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入Json物件</p></td>
+            <td class="description last"><p>輸入Json物件，亦可為陣列或單一值，不可含循環參照，物件與陣列巢狀超過50層者，其內容以'(Too Deep)'代替</p></td>
         </tr>
 
     
@@ -287,7 +288,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入初始化元素</p></td>
+            <td class="description last"><p>輸入初始化元素，成功時取代其原有內容</p></td>
         </tr>
 
     
@@ -327,7 +328,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設為空物件</p>
+            <td class="description last"><p>輸入設定物件，預設為空物件，不會被改寫，各設定之值型別不符者視為未給</p>
                 <h6>Properties</h6>
                 
 
@@ -430,7 +431,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入是否產生超連結，預設為false</p></td>
+            <td class="description last"><p>輸入是否產生超連結，預設為false，只有http、https、mailto、tel之網址與不含協定之相對位址會產生超連結，其餘之值顯示為文字</p></td>
         </tr>
 
     
@@ -470,7 +471,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入產生超連結之key名稱，可輸入多種key，為陣列，預設key為['url']</p></td>
+            <td class="description last"><p>輸入產生超連結之key名稱，可輸入多種key，為陣列，數字視同其文字，預設key為['url']</p></td>
         </tr>
 
     
@@ -510,7 +511,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入產生超連結之開啟方式，預設key為'_blank'</p></td>
+            <td class="description last"><p>輸入產生超連結之開啟方式，預設為'_blank'</p></td>
         </tr>
 
     
@@ -545,12 +546,12 @@
             
                 <td class="default">
                 
-                    <code>false</code>
+                    <code>true</code>
                 
                 </td>
             
 
-            <td class="description last"><p>輸入是否將boolean顯示為文字，預設為false</p></td>
+            <td class="description last"><p>輸入是否將boolean顯示為文字，預設為true，但以圖片顯示時預設為false，沒有可用之圖片時一律顯示文字</p></td>
         </tr>
 
     
@@ -585,12 +586,92 @@
             
                 <td class="default">
                 
-                    <code>{true:'Yes',false:'No'}</code>
+                    <code>{true:'true',false:'false'}</code>
                 
                 </td>
             
 
-            <td class="description last"><p>輸入將boolean顯示為文字之對應名稱，預設為{true:'Yes',false:'No'}</p></td>
+            <td class="description last"><p>輸入將boolean顯示為文字之對應名稱，預設為{true:'true',false:'false'}</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>bool.showImage</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Boolean</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>false</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入是否將boolean顯示為圖片，預設為false，須於option.bool.img給予兩張圖片才有作用</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>bool.img</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Object</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>{true:'',false:''}</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入將boolean顯示為圖片之對應圖片網址，缺任一張者改以文字顯示，預設為{true:'',false:''}</p></td>
         </tr>
 
     
@@ -617,6 +698,36 @@
 
 
 
+<h5 class="h5-throws">Throws:</h5>
+
+        
+
+<dl>
+    <dt>
+        <div class="param-desc usertext">
+        <p>rootElem非元素拋出Error('invalid rootElem: must be an element')，jsonObj含循環參照拋出Error('invalid jsonObj: must not contain circular references')，拋錯時皆不更動rootElem</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl class="param-type">
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+
+    
 
 
 
@@ -642,7 +753,7 @@
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Mon Dec 28 2026 06:50:50 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Wed Dec 30 2026 02:53:23 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>
