@@ -247,6 +247,49 @@ describe('WJsonviewTable', function() {
             assert.deepEqual(vs, ['1', '(Empty Object)', '(Empty List)', '(Too Deep)', '2'])
         })
 
+        //只檢查會顯示之前50層: 第51層起之物件與陣列不讀取其內容
+        it('should notice a circular reference or a getter that throws within the 50 shown levels only', function() {
+            let genCircular = () => {
+                let v = { a: 1 }
+                v.self = v
+                return v
+            }
+            let genGetter = () => ({
+                get b() {
+                    throw new Error('from getter')
+                },
+            })
+            let wrap = (v, k) => { //v位於第k+1層
+                for (let i = 0; i < k; i++) {
+                    v = i % 2 ? [v] : { x: v }
+                }
+                return v
+            }
+            for (let [gen, message] of [[genCircular, 'invalid jsonObj: must not contain circular references'], [genGetter, 'from getter']]) {
+
+                //位於第50層: 拋錯, 元素不變
+                let root = genUsedRoot()
+                assert.throws(() => WJsonviewTable(wrap(gen(), 49), root), { name: 'Error', message })
+                assertUntouched(root)
+
+                //位於第51層與更深處: 不檢出, 元素之內容照常取代
+                for (let k of [50, 60]) {
+                    root = genUsedRoot()
+                    WJsonviewTable(wrap(gen(), k), root)
+                    assert.equal(find(root, 'table').length, 50)
+                    assert.equal(find(root, 'p').length, 0)
+                    assert.ok(root.textContent.endsWith('(Too Deep)'))
+                }
+
+            }
+
+            //第50層之欄位指回上層者, 其值雖位於第51層, 仍為循環參照
+            let inner = {}
+            let top = wrap(inner, 49)
+            inner.top = top
+            assert.throws(() => draw(top), { message: 'invalid jsonObj: must not contain circular references' })
+        })
+
         it('should show data of which the nesting exceeds the call stack', function() {
             let root = draw([genDeep(100000), 'next'])
             assert.equal(find(root, 'table').length, 50)

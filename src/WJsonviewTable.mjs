@@ -7,15 +7,15 @@ import './WJsonviewTable.css'
  * 物件與陣列顯示為表格，物件只列出自身之可列舉欄位，其餘之值顯示為文字。Date顯示ISO時間(不合法者為Invalid Date)，RegExp與Error顯示其文字，Map與Set顯示型別名與個數
  *
  * @export
- * @param {Object} jsonObj 輸入Json物件，亦可為陣列或單一值，不可含循環參照，物件與陣列巢狀超過50層者，其內容以'(Too Deep)'代替
+ * @param {Object} jsonObj 輸入Json物件，亦可為陣列或單一值，不可含循環參照，物件與陣列巢狀超過50層者，其內容不讀取而以'(Too Deep)'代替，該處之循環參照與會拋錯之getter亦不檢出
  * @param {Element} rootElem 輸入初始化元素，成功時取代其原有內容
- * @param {Object} [option={}] 輸入設定物件，預設為空物件，不會被改寫，各設定之值型別不符者視為未給
+ * @param {Object} [option={}] 輸入設定物件，預設為空物件，不會被改寫，與其內之hyperlinks、bool、bool.text、bool.img皆須為一般物件且只讀取自有欄位(類別之實例與繼承而來之設定視為未給)，各設定之值型別不符者視為未給
  * @param {Boolean} [option.showArrayIndex=true] 輸入是否顯示陣列指標，預設為true
  * @param {Boolean} [option.hyperlinks.enable=false] 輸入是否產生超連結，預設為false，只有http、https、mailto、tel之網址與不含協定之相對位址會產生超連結，其餘之值顯示為文字
  * @param {Array} [option.hyperlinks.keys=['url']] 輸入產生超連結之key名稱，可輸入多種key，為陣列，數字視同其文字，預設key為['url']
- * @param {String} [option.hyperlinks.target='_blank'] 輸入產生超連結之開啟方式，預設為'_blank'
+ * @param {String} [option.hyperlinks.target='_blank'] 輸入產生超連結之開啟方式，須為非空字串，預設為'_blank'
  * @param {Boolean} [option.bool.showText=true] 輸入是否將boolean顯示為文字，預設為true，但以圖片顯示時預設為false，沒有可用之圖片時一律顯示文字
- * @param {Object} [option.bool.text={true:'true',false:'false'}] 輸入將boolean顯示為文字之對應名稱，預設為{true:'true',false:'false'}
+ * @param {Object} [option.bool.text={true:'true',false:'false'}] 輸入將boolean顯示為文字之對應名稱，兩個值各須為非空字串，不符者該值採用預設，預設為{true:'true',false:'false'}
  * @param {Boolean} [option.bool.showImage=false] 輸入是否將boolean顯示為圖片，預設為false，須於option.bool.img給予兩張圖片才有作用
  * @param {Object} [option.bool.img={true:'',false:''}] 輸入將boolean顯示為圖片之對應圖片網址，缺任一張者改以文字顯示，預設為{true:'',false:''}
  * @throws {Error} rootElem非元素拋出Error('invalid rootElem: must be an element')，jsonObj含循環參照拋出Error('invalid jsonObj: must not contain circular references')，拋錯時皆不更動rootElem
